@@ -57,7 +57,7 @@
     padding-bottom: 22vh;
   }
   .date {
-    font-size: min(7.5vh, 4.6vw);
+    font-size: 4.2vw; font-size: min(7.5vh, 4.6vw);
     font-weight: 600;
     letter-spacing: 0.04em;
     white-space: pre;
@@ -66,7 +66,7 @@
     margin-bottom: 3vh;
   }
   .time {
-    font-size: min(58vh, 30vw);
+    font-size: 30vw; font-size: min(58vh, 30vw);
     font-weight: 500;
     letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums;
@@ -89,6 +89,7 @@
     transition: opacity .6s; white-space: nowrap;
   }
   .hint.off { opacity: 0; pointer-events: none; }
+  .date .dow { margin-left: 0.6em; }
 
   /* ── 시계 모양: 오른쪽 위 한 줄 ── */
   .clock { transition: opacity .5s ease; }
@@ -100,11 +101,11 @@
     padding: 0;
   }
   body.corner .date {
-    font-size: min(4.6vh, 2.8vw);
+    font-size: 2.6vw; font-size: min(4.6vh, 2.8vw);
     margin: 0;
   }
   body.corner .time {
-    font-size: min(6.4vh, 3.9vw);
+    font-size: 3.6vw; font-size: min(6.4vh, 3.9vw);
     font-weight: 600;
     letter-spacing: 0;
     transform: none;
@@ -227,6 +228,6 @@
   <div class="hint" id="hint">화면을 탭하면 메뉴가 나와요</div>
 </div>
 
-<script src="app.js?v=20261219b"></script>
+<script src="app.js?v=20261219c"></script>
 </body>
 </html>

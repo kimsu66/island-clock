@@ -10,7 +10,8 @@ var pad = function pad(n) {
 };
 function tick() {
   var d = new Date();
-  dateEl.textContent = pad(d.getFullYear() % 100) + ' ' + pad(d.getMonth() + 1) + ' ' + pad(d.getDate()) + '  ' + days[d.getDay()];
+  // 요일은 따로 span으로: 옛날 Safari에서 공백이 좁게 붙어 보이는 문제 방지
+  dateEl.innerHTML = pad(d.getFullYear() % 100) + ' ' + pad(d.getMonth() + 1) + ' ' + pad(d.getDate()) + '<span class="dow">' + days[d.getDay()] + '</span>';
   var h = d.getHours() % 12 || 12;
   timeEl.textContent = h + ':' + pad(d.getMinutes());
   setTimeout(tick, 1000 - d.getMilliseconds() + 5);
