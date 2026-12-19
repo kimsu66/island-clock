@@ -40,6 +40,8 @@
   }
   video.on { opacity: 1; }
   #app {
+    /* 옛날 iOS Safari는 cursor: pointer가 있어야 빈 화면 탭을 click으로 인식함 */
+    cursor: pointer;
     position: absolute; top: 0; left: 0;
     width: 100%; height: 100%; height: var(--app-h, 100%);
     overflow: hidden;
@@ -196,7 +198,7 @@
 </style>
 </head>
 <body>
-<div id="app">
+<div id="app" onclick="void 0">
   <video id="vA" class="bg on" autoplay muted playsinline webkit-playsinline preload="auto"></video>
   <video id="vB" class="bg" muted playsinline webkit-playsinline preload="auto"></video>
 
@@ -225,6 +227,6 @@
   <div class="hint" id="hint">화면을 탭하면 메뉴가 나와요</div>
 </div>
 
-<script src="app.js?v=20261219"></script>
+<script src="app.js?v=20261219b"></script>
 </body>
 </html>
