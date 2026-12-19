@@ -1,0 +1,234 @@
+// 섬 시계 소스 (최신 문법). build.sh로 옛날 Safari(iOS 9~)도 돌아가는 app.js를 만듦
+  const days = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+  const dateEl = document.getElementById('date');
+  const timeEl = document.getElementById('time');
+  const pad = n => (n < 10 ? '0' : '') + n;
+
+  function tick() {
+    const d = new Date();
+    dateEl.textContent =
+      pad(d.getFullYear() % 100) + ' ' + pad(d.getMonth() + 1) + ' ' + pad(d.getDate()) + '  ' + days[d.getDay()];
+    const h = d.getHours() % 12 || 12;
+    timeEl.textContent = h + ':' + pad(d.getMinutes());
+    setTimeout(tick, 1000 - d.getMilliseconds() + 5);
+  }
+  tick();
+
+  // ── 화면 꽉 채우기 ──────────────────────────────
+  // iOS/iPadOS 홈 화면 앱은 화면 높이를 상태바만큼 짧게 계산하는 버그가 있어서,
+  // 전체화면일 때는 실제 기기 화면 크기만큼 영상을 키움
+  function fit() {
+    const portrait = window.innerHeight >= window.innerWidth;
+    const sw = portrait ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+    const sh = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+    const full = Math.abs(window.innerWidth - sw) <= 2;   // 분할화면이 아닐 때만
+    const h = full ? Math.max(sh, window.innerHeight) : window.innerHeight;
+    document.documentElement.style.setProperty('--app-h', h + 'px');
+    window.scrollTo(0, 0);
+  }
+  fit();
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', () => { fit(); setTimeout(fit, 400); });
+  window.addEventListener('scroll', () => { if (window.scrollY) window.scrollTo(0, 0); });
+  document.addEventListener('touchmove', e => { if (!e.target.closest('.panel')) e.preventDefault(); }, { passive: false });
+
+  // ── 섬 영상 버전 ──────────────────────────────
+  // 새 버전을 추가할 때: VERSIONS 맨 뒤에 하나 추가 (from = 자동 모드에서 쓰기 시작하는 날짜)
+  // 각 버전의 schedule(h)는 시각(0~23)을 받아 그 시간에 틀 영상 목록을 돌려줌 (여러 개면 번갈아)
+  const VERSIONS = [
+    { id: 'oct', label: '10월', from: new Date(2026, 9, 13), thumb: 'thumbs/oct.jpg',
+      schedule(h) {
+        if (h >= 7 && h < 8)   return ['am7.mp4'];
+        if (h >= 8 && h < 9)   return ['am8a.mp4', 'am8b.mp4'];
+        if (h >= 9 && h < 10)  return ['am9.mp4'];
+        if (h >= 10 && h < 13) return ['bg.mp4', 'am10.mp4'];
+        if (h >= 13 && h < 14) return ['pm1.mp4'];
+        if (h >= 14 && h < 16) return ['pm2.mp4'];
+        if (h >= 16 && h < 17) return ['pm4.mp4', 'pm4b.mp4'];
+        if (h >= 17 && h < 18) return ['pm5.mp4'];
+        if (h >= 18 && h < 22) return ['pm6.mp4'];
+        return ['pm10.mp4'];
+      } },
+    { id: 'nov15', label: '11월 15일', from: new Date(2026, 10, 15), thumb: 'thumbs/nov15.jpg',
+      schedule(h) {
+        if (h >= 7 && h < 18) return ['nov/h' + pad(h) + '.mp4'];
+        return ['nov/h18.mp4'];
+      } },
+    { id: 'nov22', label: '11월 22일', from: new Date(2026, 10, 22), thumb: 'thumbs/nov22.jpg',
+      schedule(h) {
+        if (h >= 7 && h < 16) return ['nov22/h' + pad(h) + '.mp4'];
+        if (h === 16)         return ['nov22/h16b.mp4'];   // 4:09 영상만
+        if (h === 17)         return ['nov22/h17.mp4'];
+        return ['nov22/h18.mp4'];
+      } },
+  ];
+
+  const store = {
+    get(k, def) { try { const v = localStorage.getItem(k); return v === null ? def : v; } catch (e) { return def; } },
+    set(k, v)   { try { localStorage.setItem(k, v); } catch (e) {} },
+  };
+  let chosen = store.get('islandVersion', 'auto');           // 'auto' 또는 버전 id
+  let names = {};
+  try { names = JSON.parse(store.get('islandVersionNames', '{}')) || {}; } catch (e) {}
+  const nameOf = v => names[v.id] || v.label;
+
+  function autoVersion(d) {
+    let pick = VERSIONS[0];
+    for (const v of VERSIONS) if (d >= v.from) pick = v;
+    return pick;
+  }
+  function activeVersion(d) {
+    return VERSIONS.find(v => v.id === chosen) || autoVersion(d);
+  }
+  function playlistFor(d) {
+    return activeVersion(d).schedule(d.getHours());
+  }
+
+  let cur = document.getElementById('vA');
+  let nxt = document.getElementById('vB');
+  let list = [], idx = 0;
+
+  const play = v => { const p = v.play(); if (p) p.catch(() => {}); };
+
+  // 다음 영상을 뒤에 준비해 두었다가 자연스럽게 바꿔치기
+  function swapTo(src) {
+    nxt.loop = (list.length === 1);
+    if (!nxt.src.endsWith(src)) { nxt.src = src; nxt.load(); }
+    nxt.currentTime = 0;
+    play(nxt);
+    nxt.classList.add('on');
+    cur.classList.remove('on');
+    const old = cur; cur = nxt; nxt = old;
+    setTimeout(() => { old.pause(); preloadNext(); }, 900);
+  }
+  function preloadNext() {
+    if (list.length > 1) {
+      const src = list[(idx + 1) % list.length];
+      if (!nxt.src.endsWith(src)) { nxt.src = src; nxt.load(); }
+    }
+  }
+  function onEnded(e) {
+    if (e.target !== cur || list.length < 2) return;
+    idx = (idx + 1) % list.length;
+    swapTo(list[idx]);
+  }
+  document.getElementById('vA').addEventListener('ended', onEnded);
+  document.getElementById('vB').addEventListener('ended', onEnded);
+
+  function checkSchedule() {
+    const l = playlistFor(new Date());
+    if (l.join() !== list.join()) {
+      list = l; idx = 0;
+      if (!cur.src) {                 // 처음 열 때
+        cur.src = list[0]; cur.loop = (list.length === 1); play(cur); preloadNext();
+      } else {
+        swapTo(list[0]);
+      }
+    }
+  }
+  checkSchedule();
+  setInterval(checkSchedule, 5000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkSchedule(); play(cur); lock(); } });
+
+  // 화면 꺼짐 방지
+  let wakeLock = null;
+  function lock() {
+    try {
+      if ('wakeLock' in navigator && !wakeLock) {
+        navigator.wakeLock.request('screen').then(l => {
+          wakeLock = l;
+          l.addEventListener('release', () => { wakeLock = null; });
+        }).catch(() => {});
+      }
+    } catch (e) {}
+  }
+  const hint = document.getElementById('hint');
+
+  // ── 시계 모양 선택 (이 기기에만 기억) ──
+  const menuBtn = document.getElementById('menuBtn');
+  const panel = document.getElementById('panel');
+  function setLayout(name) {
+    document.body.classList.toggle('corner', name === 'corner');
+    Array.prototype.forEach.call(panel.querySelectorAll('.opt[data-layout]'), o => o.classList.toggle('sel', o.dataset.layout === name));
+    try { localStorage.setItem('clockLayout', name); } catch (e) {}
+  }
+  let saved = 'center';
+  try { saved = localStorage.getItem('clockLayout') || 'center'; } catch (e) {}
+  setLayout(saved);
+
+  let hideTimer;
+  function showMenuBtn() {
+    menuBtn.classList.add('show');
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => { if (!panel.classList.contains('open')) menuBtn.classList.remove('show'); }, 3500);
+  }
+  function closePanel() {
+    if (panel.classList.contains('editing')) editBtn.click();   // 수정 중이면 저장하고 닫기
+    panel.classList.remove('open');
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => menuBtn.classList.remove('show'), 1500);
+  }
+  // ── 섬 영상 버전 선택 + 이름 수정 ──
+  const vers = document.getElementById('vers');
+  const editBtn = document.getElementById('editBtn');
+  function renderVersions() {
+    const latest = autoVersion(new Date());
+    const chips = [{ id: 'auto', thumb: latest.thumb, auto: true }, ...VERSIONS];
+    vers.innerHTML = '';
+    for (const v of chips) {
+      const el = document.createElement('div');
+      el.className = 'opt ver' + (v.id === chosen ? ' sel' : '');
+      el.dataset.v = v.id;
+      el.innerHTML = '<span class="thumb"></span><span class="lbl"></span><input maxlength="12">';
+      el.querySelector('.thumb').style.backgroundImage = 'url(' + v.thumb + ')';
+      if (v.auto) el.querySelector('.thumb').innerHTML = '<b>AUTO</b>';
+      el.querySelector('.lbl').textContent = v.auto ? '자동 (최신)' : nameOf(v);
+      if (!v.auto) el.querySelector('input').value = nameOf(v);
+      vers.appendChild(el);
+    }
+  }
+  function chooseVersion(id) {
+    chosen = id; store.set('islandVersion', id);
+    renderVersions();
+    checkSchedule();
+  }
+  function saveNames() {
+    Array.prototype.forEach.call(vers.querySelectorAll('.ver'), el => {
+      const v = VERSIONS.find(x => x.id === el.dataset.v);
+      if (!v) return;
+      const t = el.querySelector('input').value.trim();
+      if (t && t !== v.label) names[v.id] = t; else delete names[v.id];
+    });
+    store.set('islandVersionNames', JSON.stringify(names));
+  }
+  editBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    const editing = panel.classList.toggle('editing');
+    editBtn.classList.toggle('on', editing);
+    editBtn.textContent = editing ? '완료' : '이름 수정';
+    if (!editing) { saveNames(); renderVersions(); }
+  });
+  vers.addEventListener('keydown', e => { if (e.key === 'Enter' || e.keyCode === 13) { e.preventDefault(); editBtn.click(); } });
+  renderVersions();
+
+  menuBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    panel.classList.contains('open') ? closePanel() : (panel.classList.add('open'), clearTimeout(hideTimer));
+  });
+  panel.addEventListener('click', e => {
+    e.stopPropagation();
+    if (e.target.closest('input')) return;
+    const ver = e.target.closest('.ver');
+    if (ver) {
+      if (panel.classList.contains('editing')) return;
+      chooseVersion(ver.dataset.v); setTimeout(closePanel, 350); return;
+    }
+    const o = e.target.closest('.opt');
+    if (o) { setLayout(o.dataset.layout); setTimeout(closePanel, 350); }
+  });
+
+  document.addEventListener('click', () => {
+    play(cur); lock(); hint.classList.add('off');
+    if (panel.classList.contains('open')) closePanel(); else showMenuBtn();
+  });
+  setTimeout(() => hint.classList.add('off'), 6000);
