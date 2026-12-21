@@ -63,6 +63,13 @@
         if (h === 17)         return ['nov22/h17.mp4'];
         return ['nov22/h18.mp4'];
       } },
+    { id: 'dec21', label: '12월 21일', from: new Date(2026, 11, 21), thumb: 'thumbs/dec21.jpg',
+      // 눈 내린 섬. 밤 영상이 없어서 오후 6시 ~ 다음날 오전 8시는 새벽(7:09) 영상
+      schedule(h) {
+        if (h >= 8 && h < 16) return ['dec21/h' + pad(h) + '.mp4'];
+        if (h >= 16 && h < 18) return ['dec21/h16.mp4'];
+        return ['dec21/h07.mp4'];
+      } },
   ];
 
   const store = {
