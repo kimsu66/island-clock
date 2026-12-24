@@ -216,9 +216,15 @@ document.addEventListener('visibilitychange', function () {
 
 // 화면 꺼짐 방지
 var wakeLock = null;
+var keepawake = document.getElementById('keepawake');
 function lock() {
+  // Wake Lock이 없는 옛날 iOS(아이폰 5 등): 화면을 탭할 때 소리 없는 영상을 재생해서 자동 잠금을 막음
+  if (!('wakeLock' in navigator)) {
+    if (keepawake.paused) play(keepawake);
+    return;
+  }
   try {
-    if ('wakeLock' in navigator && !wakeLock) {
+    if (!wakeLock) {
       navigator.wakeLock.request('screen').then(function (l) {
         wakeLock = l;
         l.addEventListener('release', function () {
