@@ -216,11 +216,36 @@ document.addEventListener('visibilitychange', function () {
 
 // 화면 꺼짐 방지
 var wakeLock = null;
+var hint = document.getElementById('hint');
 var keepawake = document.getElementById('keepawake');
+// NoSleep.js 방식: 영상이 1초보다 길면 계속 재생 위치를 살짝 옮겨서 iOS가 '재생 중'으로 계속 인식하게 함
+keepawake.addEventListener('timeupdate', function () {
+  if (keepawake.currentTime > 0.5) keepawake.currentTime = Math.random() * 0.4;
+});
+function toast(msg) {
+  hint.textContent = msg;
+  hint.classList.remove('off');
+  clearTimeout(toast.t);
+  toast.t = setTimeout(function () {
+    return hint.classList.add('off');
+  }, 3500);
+}
 function lock() {
   // Wake Lock이 없는 옛날 iOS(아이폰 5 등): 화면을 탭할 때 소리 없는 영상을 재생해서 자동 잠금을 막음
   if (!('wakeLock' in navigator)) {
-    if (keepawake.paused) play(keepawake);
+    if (!keepawake.paused) return;
+    var p;
+    try {
+      p = keepawake.play();
+    } catch (e) {
+      toast('화면 꺼짐 방지 실패: ' + e.name);
+      return;
+    }
+    if (p && p.then) p.then(function () {
+      return toast('화면 꺼짐 방지 켜짐');
+    }, function (e) {
+      return toast('화면 꺼짐 방지 실패: ' + (e && e.name));
+    });else toast(keepawake.paused ? '화면 꺼짐 방지 실패' : '화면 꺼짐 방지 켜짐');
     return;
   }
   try {
@@ -234,7 +259,6 @@ function lock() {
     }
   } catch (e) {}
 }
-var hint = document.getElementById('hint');
 
 // ── 시계 모양 선택 (이 기기에만 기억) ──
 var menuBtn = document.getElementById('menuBtn');
@@ -357,8 +381,8 @@ panel.addEventListener('click', function (e) {
 });
 document.addEventListener('click', function () {
   play(cur);
-  lock();
   hint.classList.add('off');
+  lock();
   if (panel.classList.contains('open')) closePanel();else showMenuBtn();
 });
 setTimeout(function () {
