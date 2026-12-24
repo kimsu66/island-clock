@@ -230,6 +230,21 @@ function toast(msg) {
     return hint.classList.add('off');
   }, 3500);
 }
+// 옛날 iOS는 영상이 재생 중이어도 화면을 '어둡게'는 함.
+// NoSleep.js의 옛날 iOS용 방법: 15초마다 같은 주소로 이동했다가 바로 멈춰서 iOS의 '사용자 활동' 타이머를 초기화
+var nudgeTimer = null;
+function startIdleNudge() {
+  if (nudgeTimer) return;
+  nudgeTimer = setInterval(function () {
+    if (document.hidden) return;
+    window.location.href = window.location.href.split('#')[0];
+    setTimeout(function () {
+      try {
+        window.stop();
+      } catch (e) {}
+    }, 0);
+  }, 15000);
+}
 function lock() {
   // Wake Lock이 없는 옛날 iOS(아이폰 5 등): 화면을 탭할 때 소리 없는 영상을 재생해서 자동 잠금을 막음
   if (!('wakeLock' in navigator)) {
@@ -241,6 +256,7 @@ function lock() {
       toast('화면 꺼짐 방지 실패: ' + e.name);
       return;
     }
+    startIdleNudge();
     if (p && p.then) p.then(function () {
       return toast('화면 꺼짐 방지 켜짐');
     }, function (e) {
