@@ -99,16 +99,35 @@
 
   const play = v => { const p = v.play(); if (p) p.catch(() => {}); };
 
-  // 다음 영상을 뒤에 준비해 두었다가 자연스럽게 바꿔치기
-  function swapTo(src) {
-    nxt.loop = (list.length === 1);
-    if (!nxt.src.endsWith(src)) { nxt.src = src; nxt.load(); }
-    nxt.currentTime = 0;
-    play(nxt);
-    nxt.classList.add('on');
-    cur.classList.remove('on');
-    const old = cur; cur = nxt; nxt = old;
-    setTimeout(() => { old.pause(); preloadNext(); }, 900);
+  // 다음 영상을 뒤에서 먼저 재생해 보고, 실제로 화면이 나오기 시작하면 그때 바꿔치기.
+  // 인터넷이 끊겨 영상을 못 받으면 지금 영상을 계속 틀고 나중에 다시 시도함.
+  function swapTo(src, onFail) {
+    const target = nxt;
+    let done = false, timer;
+    function cleanup() {
+      clearTimeout(timer);
+      target.removeEventListener('playing', go);
+      target.removeEventListener('error', fail);
+    }
+    function go() {
+      if (done) return; done = true; cleanup();
+      target.loop = (list.length === 1);
+      target.classList.add('on');
+      cur.classList.remove('on');
+      const old = cur; cur = target; nxt = old;
+      setTimeout(() => { old.pause(); preloadNext(); }, 900);
+    }
+    function fail() {
+      if (done) return; done = true; cleanup();
+      target.pause();
+      if (onFail) onFail();
+    }
+    target.addEventListener('playing', go);
+    target.addEventListener('error', fail);
+    timer = setTimeout(fail, 30000);
+    if (!target.src.endsWith(src) || target.error) { target.src = src; target.load(); }
+    try { target.currentTime = 0; } catch (e) {}
+    play(target);                      // 안 보이는 상태(투명)로 먼저 재생
   }
   function preloadNext() {
     if (list.length > 1) {
@@ -118,23 +137,42 @@
   }
   function onEnded(e) {
     if (e.target !== cur || list.length < 2) return;
+    const prev = idx;
     idx = (idx + 1) % list.length;
-    swapTo(list[idx]);
+    // 다음 영상이 준비되기 전까지 지금 영상을 한 번 더 틀어 둠
+    try { cur.currentTime = 0; } catch (err) {}
+    play(cur);
+    swapTo(list[idx], () => { idx = prev; });
   }
   document.getElementById('vA').addEventListener('ended', onEnded);
   document.getElementById('vB').addEventListener('ended', onEnded);
 
+  let retryAt = 0;
   function checkSchedule() {
     const l = playlistFor(new Date());
-    if (l.join() !== list.join()) {
+    if (l.join() === list.join() || Date.now() < retryAt) return;
+    if (!cur.src) {                    // 처음 열 때
       list = l; idx = 0;
-      if (!cur.src) {                 // 처음 열 때
-        cur.src = list[0]; cur.loop = (list.length === 1); play(cur); preloadNext();
-      } else {
-        swapTo(list[0]);
-      }
+      cur.src = list[0]; cur.loop = (list.length === 1); play(cur); preloadNext();
+      return;
     }
+    const prevList = list;
+    list = l; idx = 0;
+    cur.loop = true;                   // 새 영상이 준비될 때까지 지금 영상 계속 반복
+    swapTo(list[0], () => { list = prevList; retryAt = Date.now() + 30000; });
   }
+
+  // 인터넷 연결 유지: 2분마다 아주 작은 요청(수백 바이트)을 보내서
+  // 핫스팟이나 아이폰이 '안 쓰는 와이파이'라고 연결을 끊지 않게 함 (하루 약 0.2MB)
+  function keepConnection() {
+    try {
+      const x = new XMLHttpRequest();
+      x.open('HEAD', 'manifest.json?ka=' + Date.now(), true);
+      x.send();
+    } catch (e) {}
+  }
+  setInterval(keepConnection, 120000);
+
   checkSchedule();
   setInterval(checkSchedule, 5000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { checkSchedule(); play(cur); lock(); } });
