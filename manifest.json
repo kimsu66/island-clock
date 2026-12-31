@@ -1,1 +1,1 @@
-{"name":"섬 시계","short_name":"섬 시계","start_url":".","display":"standalone","background_color":"#7da544","theme_color":"#7da544","icons":[{"src":"icon-nov.png","sizes":"512x512","type":"image/png"}]}
+{"name": "섬 시계", "short_name": "섬 시계", "start_url": ".", "display": "standalone", "background_color": "#7da544", "theme_color": "#7da544", "icons": [{"src": "icons/dec21.png", "sizes": "512x512", "type": "image/png"}, {"src": "icons/dec21-180.png", "sizes": "180x180", "type": "image/png"}]}

@@ -261,3 +261,33 @@
     if (panel.classList.contains('open')) closePanel(); else showMenuBtn();
   });
   setTimeout(() => hint.classList.add('off'), 6000);
+
+  // ── 업데이트 알림 ──────────────────────────────
+  // build.sh가 배포할 때마다 APP_VERSION과 version.json을 같은 값으로 바꿔 줌.
+  // 앱이 version.json을 가끔 확인해서 값이 다르면 '업데이트' 버튼을 띄우고,
+  // 누르면 새 주소(?v=새버전)로 다시 열어서 옛날 파일 대신 새 파일을 받게 함.
+  const APP_VERSION = '__APP_VERSION__';
+  const updateBar = document.getElementById('update');
+  let latestVersion = null;
+  function checkUpdate() {
+    try {
+      const x = new XMLHttpRequest();
+      x.open('GET', 'version.json?t=' + Date.now(), true);
+      x.onload = () => {
+        try {
+          const v = JSON.parse(x.responseText).v;
+          if (v && v !== APP_VERSION) { latestVersion = v; updateBar.className = 'update show'; }
+        } catch (e) {}
+      };
+      x.send();
+    } catch (e) {}
+  }
+  document.getElementById('updateBtn').addEventListener('click', e => {
+    e.stopPropagation();
+    window.location.replace(window.location.pathname + '?v=' + (latestVersion || Date.now()));
+  });
+  updateBar.addEventListener('click', e => e.stopPropagation());
+  setTimeout(checkUpdate, 3000);
+  setInterval(checkUpdate, 30 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+

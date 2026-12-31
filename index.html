@@ -8,8 +8,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="섬 시계">
 <title>섬 시계</title>
-<link rel="apple-touch-icon" href="apple-touch-icon-nov.png">
-<link rel="icon" type="image/png" href="icon-nov.png">
+<link rel="apple-touch-icon" href="icons/dec21-180.png">
+<link rel="icon" type="image/png" href="icons/dec21.png">
 <link rel="manifest" href="manifest.json">
 <style>
   :root {
@@ -100,6 +100,23 @@
   }
   .hint.off { opacity: 0; pointer-events: none; }
   .date .dow { margin-left: 0.6em; }
+  /* 업데이트 알림 */
+  .update {
+    position: absolute; left: 50%; top: 16px;
+    -webkit-transform: translateX(-50%); transform: translateX(-50%);
+    display: none; align-items: center;
+    padding: 8px 8px 8px 16px; border-radius: 999px;
+    background: rgba(20,30,50,0.6);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    font: 600 14px/1.2 -apple-system, "Apple SD Gothic Neo", sans-serif;
+    color: #fff; white-space: nowrap;
+  }
+  .update.show { display: -webkit-flex; display: flex; }
+  .update button {
+    margin-left: 12px; border: 0; border-radius: 999px; padding: 7px 14px;
+    background: #fff; color: #1d2a40;
+    font: 700 14px/1.2 -apple-system, "Apple SD Gothic Neo", sans-serif;
+  }
 
   /* ── 시계 모양: 오른쪽 위 한 줄 ── */
   .clock { transition: opacity .5s ease; }
@@ -240,9 +257,11 @@
     </div>
   </div>
 
+  <div class="update" id="update">새 버전이 있어요<button id="updateBtn">업데이트</button></div>
+
   <div class="hint" id="hint">화면을 탭하면 메뉴가 나와요</div>
 </div>
 
-<script src="app.js?v=20261231r2"></script>
+<script src="app.js?v=202612311536"></script>
 </body>
 </html>
